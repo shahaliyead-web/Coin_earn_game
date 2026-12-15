@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Coin Earn Game</title>
+    
+    <!-- Playgama Ad SDK v0.3 (আপনার clid বসান) -->
+    <script src="https://playgama.com/ads/v0.3.js?clid=p_ed766f2a-2fa6-4684-a00b-f976063bcb4a"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .container { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); border-radius: 24px; padding: 30px 25px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 25px 45px rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .coin-display { background: linear-gradient(145deg, #1e1b2e, #2a2540); border-radius: 60px; padding: 15px 30px; display: inline-flex; align-items: center; gap: 12px; margin-bottom: 30px; border: 1px solid rgba(255, 215, 0, 0.3); box-shadow: 0 0 20px rgba(255, 215, 0, 0.1); }
+        .coin-icon { font-size: 32px; line-height: 1; }
+        .coin-count { font-size: 36px; font-weight: 800; background: linear-gradient(180deg, #ffd700, #ffb800); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; min-width: 80px; }
+        .coin-label { font-size: 14px; color: #9a94b0; letter-spacing: 1px; text-transform: uppercase; }
+        h2 { color: #ffffff; font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+        .subtitle { color: #8a84a0; font-size: 14px; margin-bottom: 30px; line-height: 1.5; }
+        .btn { width: 100%; padding: 18px 24px; border: none; border-radius: 16px; font-size: 17px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.2s ease; letter-spacing: 0.3px; }
+        .btn:active { transform: scale(0.97); }
+        .btn-earn { background: linear-gradient(135deg, #f7971e, #ffd200); color: #1a1520; margin-bottom: 14px; box-shadow: 0 8px 25px rgba(247, 151, 30, 0.4); }
+        .btn-earn:hover { box-shadow: 0 12px 30px rgba(247, 151, 30, 0.6); }
+        .btn-earn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-back { background: rgba(255, 255, 255, 0.08); color: #c0bcd0; border: 1px solid rgba(255, 255, 255, 0.15); font-weight: 500; }
+        .btn-back:hover { background: rgba(255, 255, 255, 0.14); }
+        .status { margin-top: 16px; font-size: 13px; color: #7a7490; min-height: 20px; }
+        .status.success { color: #4ade80; }
+        .status.error { color: #f87171; }
+        .ad-badge { display: inline-block; background: rgba(255, 215, 0, 0.12); color: #ffd700; font-size: 11px; padding: 4px 12px; border-radius: 20px; margin-bottom: 16px; letter-spacing: 1px; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="coin-display">
+            <span class="coin-icon">🪙</span>
+            <span class="coin-count" id="coinCount">0</span>
+            <span class="coin-label">Coins</span>
+        </div>
+        <h2>Watch Ads to Earn Coins</h2>
+        <p class="subtitle">Tap the button below to watch a rewarded ad and earn 1 coin each time.</p>
+        <span class="ad-badge">Rewarded Ad</span>
+        <button class="btn btn-earn" id="earnBtn" onclick="showRewardedAd()">
+            <span>🎬</span> Earn from Ads
+        </button>
+        <button class="btn btn-back" id="backBtn" onclick="goBack()">
+            <span>←</span> Go Back
+        </button>
+        <div class="status" id="statusMsg"></div>
+    </div>
+
+    <script>
+        // কয়েন ম্যানেজমেন্ট (localStorage)
+        const COIN_KEY = 'user_coins';
+        function getCoins() { const val = localStorage.getItem(COIN_KEY); return val ? parseInt(val, 10) : 0; }
+        function setCoins(amount) { localStorage.setItem(COIN_KEY, amount); }
+        function updateCoinDisplay() { document.getElementById('coinCount').textContent = getCoins(); }
+        updateCoinDisplay();
+
+        function setStatus(msg, type) {
+            const el = document.getElementById('statusMsg');
+            el.textContent = msg;
+            el.className = 'status' + (type ? ' ' + type : '');
+        }
+
+        // Playgama SDK ইনিশিয়ালাইজেশন
+        let sdkReady = false;
+        window.pgAdsCallbacks = window.pgAdsCallbacks || [];
+        window.pgAdsCallbacks.push(async () => {
+            try {
+                await window.pgAds.init();
+                window.pgAds.setGameId('Coin_earn_app'); // আপনার গেম আইডি বসান
+                sdkReady = true;
+                console.log('Playgama SDK ready');
+            } catch (err) {
+                console.error('Playgama init error:', err);
+            }
+        });
+
+        // রিওয়ার্ডেড অ্যাড দেখানোর ফাংশন
+        async function showRewardedAd() {
+            const earnBtn = document.getElementById('earnBtn');
+            earnBtn.disabled = true;
+            setStatus('Loading ad...');
+
+            if (!sdkReady || !window.pgAds) {
+                setStatus('Ad SDK not ready yet. Please try again.', 'error');
+                earnBtn.disabled = false;
+                return;
+            }
+
+            try {
+                const ad = await window.pgAds.requestOutOfPageAd('rewarded');
+
+                if (ad.state === 'ready') {
+                    ad.show();
+                } else if (ad.state === 'empty') {
+                    setStatus('No ad available right now. Please try later.', 'error');
+                    earnBtn.disabled = false;
+                    return;
+                } else {
+                    ad.addEventListener('ready', () => ad.show());
+                    ad.addEventListener('empty', () => {
+                        setStatus('No ad available.', 'error');
+                        earnBtn.disabled = false;
+                    });
+                }
+
+                // অ্যাড সম্পূর্ণ দেখলে কয়েন বাড়ান
+                ad.addEventListener('rewarded', () => {
+                    const newTotal = getCoins() + 1;
+                    setCoins(newTotal);
+                    updateCoinDisplay();
+                    setStatus('🎉 Congratulations! You earned 1 coin.', 'success');
+                    earnBtn.disabled = false;
+                });
+
+                // অ্যাড বন্ধ হলে (রিওয়ার্ড না পেলে)
+                ad.addEventListener('closed', () => {
+                    earnBtn.disabled = false;
+                });
+
+            } catch (err) {
+                console.error('Ad request error:', err);
+                setStatus('Failed to load ad. Please try again.', 'error');
+                earnBtn.disabled = false;
+            }
+        }
+
+        // Go Back
+        function goBack() {
+            window.close();
+            setTimeout(() => {
+                if (!window.closed) {
+                    history.back();
+                }
+            }, 100);
+        }
+    </script>
+</body>
+</html>
